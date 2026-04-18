@@ -1,0 +1,32 @@
+[project]
+name = "ai-employee"
+version = "0.2.0"
+description = "Personal AI Employee - Silver Tier: Autonomous agent for managing personal and business affairs"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "watchdog>=4.0.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "playwright>=1.40.0",
+    "pywin32>=306; sys_platform == 'win32'",
+    "mcp>=1.2.0",
+]
+
+[project.optional-dependencies]
+gmail = [
+    "google-api-python-client>=2.0.0",
+    "google-auth-httplib2>=0.1.0",
+    "google-auth-oauthlib>=1.0.0",
+]
+
+[dependency-groups]
+dev = []
+
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["watchers*", "utils*", "mcp_servers*"]
+exclude = ["AI_Employee_Vault*"]

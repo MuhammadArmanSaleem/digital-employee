@@ -1,0 +1,105 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+# uv.lock recommended for reproducible installs (tracked)
+
+# Qwen Code — keep .qwen/skills in repo; ignore other local Qwen data
+.qwen/*
+!.qwen/skills/
+!.qwen/skills/**
+
+skills-lock.json
+
+# Obsidian
+.obsidian/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Credentials (NEVER commit)
+credentials/gmail_credentials.json
+credentials/gmail_token.json
+credentials/whatsapp_session/
+credentials/linkedin_session/
+
+# Vault runtime files (ignore generated content, keep structure)
+AI_Employee_Vault/.qwen_prompt.md
+AI_Employee_Vault/Logs/*.json
+AI_Employee_Vault/Done/*.md
+AI_Employee_Vault/Done/*.txt
+AI_Employee_Vault/Plans/*.md
+AI_Employee_Vault/Inbox/Drop/*
+AI_Employee_Vault/Needs_Action/*
+AI_Employee_Vault/Pending_Approval/*
+AI_Employee_Vault/Approved/*
+AI_Employee_Vault/Failed_Approvals/*
+AI_Employee_Vault/Rejected/*
+AI_Employee_Vault/Accounting/*
+AI_Employee_Vault/Invoices/*
+
+# Keep vault structure files
+!AI_Employee_Vault/Dashboard.md
+!AI_Employee_Vault/Company_Handbook.md
+!AI_Employee_Vault/Business_Goals.md
+!AI_Employee_Vault/contacts.md
+!AI_Employee_Vault/Inbox/Drop/.gitkeep
+!AI_Employee_Vault/Needs_Action/.gitkeep
+!AI_Employee_Vault/Done/.gitkeep
+!AI_Employee_Vault/Plans/.gitkeep
+!AI_Employee_Vault/Logs/.gitkeep
+!AI_Employee_Vault/Pending_Approval/.gitkeep
+!AI_Employee_Vault/Approved/.gitkeep
+!AI_Employee_Vault/Failed_Approvals/.gitkeep
+!AI_Employee_Vault/Rejected/.gitkeep
+!AI_Employee_Vault/Briefings/.gitkeep
+!AI_Employee_Vault/Drafts/.gitkeep
+!AI_Employee_Vault/Accounting/.gitkeep
+!AI_Employee_Vault/Invoices/.gitkeep
+
+# Testing
+pytest_cache/
+.coverage
+htmlcov/
+
+# Node (if using MCP servers later)
+node_modules/
+npm-debug.log
+yarn-error.log

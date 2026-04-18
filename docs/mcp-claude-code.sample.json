@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "ai-employee-email": {
+      "command": "uv",
+      "args": [
+        "run",
+        "python",
+        "mcp_servers/email_mcp.py"
+      ],
+      "cwd": "C:\\\\Users\\\\YOUR_USER\\\\Desktop\\\\Codes\\\\hack-o\\\\bronze tier",
+      "env": {
+        "DRY_RUN": "false"
+      }
+    }
+  }
+}

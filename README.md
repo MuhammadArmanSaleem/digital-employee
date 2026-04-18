@@ -1,8 +1,26 @@
-# AI Employee - Bronze Tier
+# 🥈 AI Employee - Silver Tier
 
 > **Tagline:** Your life and business on autopilot. Local-first, agent-driven, human-in-the-loop.
 
-This is a **Bronze Tier implementation** of the Personal AI Employee hackathon. It uses **Qwen Code** as the reasoning engine and **Obsidian** as the dashboard/memory.
+This is a **Silver Tier implementation** of the Personal AI Employee hackathon. It uses **Qwen Code** as the reasoning engine and **Obsidian** as the dashboard/memory.
+
+---
+
+## Submission and judges
+
+- **[SUBMISSION.md](SUBMISSION.md)** — tier declaration (Silver), demo video placeholder, Google Form link, security disclosure, and note on Qwen vs Claude Code.
+- **Email MCP (stdio):** `uv run python mcp_servers/email_mcp.py` — wire your assistant using [docs/mcp-claude-code.sample.json](docs/mcp-claude-code.sample.json) (set `cwd` to the absolute path of this `bronze tier` folder).
+- **Gmail:** `uv sync --extra gmail` for Google API libraries. First OAuth: `uv run python watchers/gmail_watcher.py --auth` (shared token with `utils/gmail_client.py`).
+- **Human-in-the-loop:** Markdown files in `AI_Employee_Vault/Approved/` with `action: send_email` (fields `to`, `subject`, body in `## Email Body` or frontmatter) or `action: linkedin_post` trigger the orchestrator (see `orchestrator.py`). Failures land in `Failed_Approvals/`.
+
+### Architecture (Silver)
+
+```text
+Watchers (filesystem, Gmail, WhatsApp) → Needs_Action
+       → orchestrator (Qwen Code + Plans) → Pending_Approval / Approved
+       → execute: Gmail via utils/gmail_client | LinkedIn via utils/linkedin_publish
+       → audit JSON in Logs/YYYY-MM-DD.json
+```
 
 ---
 
@@ -11,66 +29,70 @@ This is a **Bronze Tier implementation** of the Personal AI Employee hackathon. 
 | Document | Purpose |
 |----------|---------|
 | **[README.md](README.md)** | Quick start and setup guide |
+| **[SUBMISSION.md](SUBMISSION.md)** | Hackathon submission checklist and links |
+| **[SILVER_TIER.md](SILVER_TIER.md)** | 🆕 Complete Silver Tier guide |
+| **[MIGRATION_GUIDE.md](MIGRATION_GUIDE.md)** | 🆕 Bronze → Silver migration |
 | **[TESTING.md](TESTING.md)** | How to test the workflow |
 | **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** | "When X happens, do Y" fixes |
 | **[QWEN.md](QWEN.md)** | Detailed architecture context |
 
-**Start here:** [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for common issues and quick fixes.
+**Start here:** [SILVER_TIER.md](SILVER_TIER.md) for complete Silver Tier documentation.
 
 ---
 
 ## Quick Start
 
-### Option 1: Using `uv run` (Recommended - No Activation Needed)
+### Prerequisites
 
-This is the easiest way - `uv run` automatically uses the virtual environment.
+**Software:**
+- ✅ Python 3.13+
+- ✅ Qwen Code CLI
+- ✅ Obsidian
+- ✅ uv package manager
+- ✅ Playwright (for WhatsApp & LinkedIn)
+
+**Credentials (Optional - Can Run in Dry Mode):**
+- Gmail API credentials (from Google Cloud Console)
+- WhatsApp account (for message monitoring)
+- LinkedIn account (for posting automation)
+
+### 1. Install Dependencies
 
 ```bash
-# 1. Install dependencies (creates .venv automatically)
+# Navigate to project directory
+cd "bronze tier"
+
+# Install all dependencies
 uv sync
 
-# 2. Start the File System Watcher
+# Install Playwright browsers (for WhatsApp & LinkedIn)
+uv run playwright install
+```
+
+### 2. Start Watchers
+
+**Terminal 1 - File System Watcher:**
+```bash
 uv run python watchers/filesystem_watcher.py --vault "AI_Employee_Vault"
-
-# 3. In another terminal, start the Orchestrator
-uv run python orchestrator.py --vault "AI_Employee_Vault"
 ```
 
----
-
-### Option 2: Activate Virtual Environment First
-
-If you prefer to activate the virtual environment manually:
-
+**Terminal 2 - Gmail Watcher (Silver Tier):**
 ```bash
-# 1. Install dependencies
-uv sync
-
-# 2. Activate the virtual environment
-
-# Windows (Command Prompt)
-.venv\Scripts\activate
-
-# Windows (PowerShell)
-.venv\Scripts\Activate.ps1
-
-# macOS/Linux
-source .venv/bin/activate
-
-# 3. Now run commands directly (no need for 'uv run')
-python watchers/filesystem_watcher.py --vault "AI_Employee_Vault"
-python orchestrator.py --vault "AI_Employee_Vault"
+uv run python watchers/gmail_watcher.py --vault "AI_Employee_Vault" --interval 120
 ```
 
-**To deactivate:** Type `deactivate` in the terminal.
-
----
-
-### Option 3: One-Time Test (Dry Run)
-
+**Terminal 3 - WhatsApp Watcher (Silver Tier):**
 ```bash
-# Test the orchestrator without making changes
-uv run python orchestrator.py --vault "AI_Employee_Vault" --dry-run
+# First run (visible browser for QR scan)
+uv run python watchers/whatsapp_watcher.py --vault "AI_Employee_Vault" --headed
+
+# Subsequent runs (headless)
+uv run python watchers/whatsapp_watcher.py --vault "AI_Employee_Vault" --interval 30
+```
+
+**Terminal 4 - Orchestrator:**
+```bash
+uv run python orchestrator.py --vault "AI_Employee_Vault" --interval 30
 ```
 
 ---
@@ -137,11 +159,24 @@ uv run python orchestrator.py --vault "AI_Employee_Vault"
                         └─────────────────────────────────────┘
 ```
 
+## Silver Tier Deliverables
+
+- [x] All Bronze tier requirements
+- [x] Two or more Watcher scripts (Gmail + WhatsApp + FileSystem)
+- [x] LinkedIn auto-posting via Playwright
+- [x] Email MCP server for sending/drafting emails
+- [x] Human-in-the-loop approval workflow (complete system)
+- [x] Agent Skills for all AI functionality (6 skills)
+- [x] Briefing generator for daily/weekly reports
+- [x] Scheduling support (Windows Task Scheduler / cron)
+
 ## Project Structure
 
 ```
 bronze tier/
 ├── README.md                     # This file
+├── SILVER_TIER.md                # 🆕 Complete Silver Tier guide
+├── MIGRATION_GUIDE.md            # 🆕 Bronze → Silver migration
 ├── TESTING.md                    # Testing instructions
 ├── QWEN.md                       # Detailed context for AI
 ├── pyproject.toml                # Project dependencies (uv)
@@ -151,28 +186,31 @@ bronze tier/
 ├── orchestrator.py               # Main orchestrator
 ├── watchers/
 │   ├── base_watcher.py           # Base class for all watchers
-│   └── filesystem_watcher.py     # File system drop folder watcher
+│   ├── filesystem_watcher.py     # File system drop folder watcher
+│   ├── gmail_watcher.py          # 🆕 Gmail inbox watcher
+│   └── whatsapp_watcher.py       # 🆕 WhatsApp Web monitor
+├── mcp_servers/
+│   └── email_mcp.py              # 🆕 Email MCP server
+├── credentials/                  # 🆕 API credentials (gitignored)
+│   ├── gmail_credentials.json
+│   ├── gmail_token.json
+│   └── whatsapp_session/
 └── AI_Employee_Vault/            # Obsidian vault
     ├── Dashboard.md              # Real-time summary
     ├── Company_Handbook.md       # Rules of engagement
     ├── Business_Goals.md         # Q1 2026 objectives
+    ├── contacts.md               # 🆕 Known contacts
     ├── Inbox/Drop/               # Drop files here
     ├── Needs_Action/             # Items requiring processing
     ├── Plans/                    # Task plans
     ├── Pending_Approval/         # Awaiting approval
     ├── Approved/                 # Approved actions
     ├── Rejected/                 # Rejected actions
+    ├── Drafts/                   # 🆕 Email drafts
+    ├── Briefings/                # 🆕 Generated briefings
     ├── Done/                     # Completed tasks
     └── Logs/                     # Audit logs
 ```
-
-## Bronze Tier Deliverables
-
-- [x] Obsidian vault with Dashboard.md and Company_Handbook.md
-- [x] One working Watcher script (File System monitoring)
-- [x] Orchestrator triggering Qwen Code on new files
-- [x] Basic folder structure: /Inbox, /Needs_Action, /Done
-- [x] Human-in-the-loop approval workflow foundation
 
 ## Usage Examples
 
@@ -275,14 +313,17 @@ source .venv/bin/activate
 python orchestrator.py --vault "AI_Employee_Vault"
 ```
 
-## Next Steps (Silver Tier)
+## Next Steps (Gold Tier)
 
-To upgrade to Silver Tier:
+To upgrade to Gold Tier:
 
-1. Add Gmail Watcher for email monitoring
-2. Add WhatsApp Watcher using Playwright
-3. Implement MCP servers for external actions
-4. Add scheduled tasks (cron/Task Scheduler)
+1. Full cross-domain integration (Personal + Business)
+2. Odoo accounting system integration
+3. Facebook/Instagram integration
+4. Twitter (X) integration
+5. Multiple MCP servers for different action types
+6. Comprehensive audit logging
+7. Ralph Wiggum loop for autonomous multi-step completion
 
 ## Resources
 
@@ -296,7 +337,7 @@ This project is part of the Personal AI Employee Hackathon.
 
 ---
 
-*AI Employee v0.1 (Bronze Tier) | Powered by Qwen Code | Local-First | Human-in-the-Loop*
+*AI Employee v0.2 (Silver Tier) | Powered by Qwen Code | Local-First | Human-in-the-Loop*
 
 ---
 
@@ -305,7 +346,10 @@ This project is part of the Personal AI Employee Hackathon.
 | Task | Command |
 |------|---------|
 | Install dependencies | `uv sync` |
-| Run watcher | `uv run python watchers/filesystem_watcher.py --vault "AI_Employee_Vault"` |
+| Install Playwright | `uv run playwright install` |
+| Run file watcher | `uv run python watchers/filesystem_watcher.py --vault "AI_Employee_Vault"` |
+| Run Gmail watcher | `uv run python watchers/gmail_watcher.py --vault "AI_Employee_Vault" --interval 120` |
+| Run WhatsApp watcher | `uv run python watchers/whatsapp_watcher.py --vault "AI_Employee_Vault" --interval 30` |
 | Run orchestrator | `uv run python orchestrator.py --vault "AI_Employee_Vault"` |
 | Dry run test | `uv run python orchestrator.py --dry-run` |
 | Activate venv (Win) | `.venv\Scripts\activate` |
@@ -315,4 +359,4 @@ This project is part of the Personal AI Employee Hackathon.
 
 ---
 
-*AI Employee v0.1 (Bronze Tier) | Powered by Qwen Code | Local-First | Human-in-the-Loop*
+*AI Employee v0.2 (Silver Tier) | Powered by Qwen Code | Local-First | Human-in-the-Loop*

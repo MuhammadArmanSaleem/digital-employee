@@ -1,24 +1,30 @@
 """
-Orchestrator for AI Employee (Bronze Tier)
+Orchestrator for AI Employee (Silver Tier)
 
 The orchestrator monitors the Needs_Action folder and triggers
 Qwen Code to process pending items. It implements the "Ralph Wiggum"
 pattern to keep the AI working until tasks are complete.
+
+Processes /Approved markdown (HITL): send_email and linkedin_post actions.
 
 Usage:
     python orchestrator.py --vault /path/to/vault
 """
 
 import os
+import re
 import sys
 import time
 import logging
 import subprocess
 import argparse
+import shutil
 from pathlib import Path
 from datetime import datetime
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Dict, Any
 from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Load environment variables
 load_dotenv()
@@ -60,9 +66,10 @@ class Orchestrator:
         self.approved = self.vault_path / 'Approved'
         self.done = self.vault_path / 'Done'
         self.logs = self.vault_path / 'Logs'
+        self.failed_approvals = self.vault_path / 'Failed_Approvals'
         
         # Ensure folders exist
-        for folder in [self.plans, self.pending_approval, self.approved, self.done, self.logs]:
+        for folder in [self.plans, self.pending_approval, self.approved, self.done, self.logs, self.failed_approvals]:
             folder.mkdir(parents=True, exist_ok=True)
         
         # Setup logging
@@ -218,7 +225,9 @@ max_iterations: {self.max_iterations}
         actor: str,
         target: str,
         parameters: dict,
-        result: str
+        result: str,
+        approval_status: Optional[str] = None,
+        approved_by: Optional[str] = None,
     ):
         """
         Log an action to the audit log.
@@ -229,15 +238,21 @@ max_iterations: {self.max_iterations}
             target: Target of the action
             parameters: Action parameters
             result: Result of the action
+            approval_status: Optional HITL status (e.g. approved)
+            approved_by: Optional approver label
         """
-        log_entry = {
+        log_entry: Dict[str, Any] = {
             "timestamp": datetime.now().isoformat(),
             "action_type": action_type,
             "actor": actor,
             "target": target,
             "parameters": parameters,
-            "result": result
+            "result": result,
         }
+        if approval_status is not None:
+            log_entry["approval_status"] = approval_status
+        if approved_by is not None:
+            log_entry["approved_by"] = approved_by
         
         self.current_log.append(log_entry)
         
@@ -277,7 +292,7 @@ max_iterations: {self.max_iterations}
 
         # Create the prompt for Qwen Code
         prompt = f"""
-You are the AI Employee (Bronze Tier) powered by Qwen Code.
+You are the AI Employee (Silver Tier) powered by Qwen Code.
 Your task is to process files in the Obsidian vault and take appropriate actions.
 
 VAULT PATH: {self.vault_path}
@@ -431,11 +446,55 @@ Begin processing now. Think step by step.
             print(f"❌ Error: {e}")
             return False
     
+    def _parse_simple_frontmatter(self, content: str) -> Tuple[Dict[str, str], str]:
+        content = content.strip()
+        if not content.startswith("---"):
+            return {}, content
+        parts = content.split("---", 2)
+        if len(parts) < 3:
+            return {}, content
+        fm: Dict[str, str] = {}
+        for line in parts[1].strip().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if ":" in line:
+                k, v = line.split(":", 1)
+                fm[k.strip().lower()] = v.strip()
+        body = parts[2].strip()
+        return fm, body
+
+    def _section_text(self, body: str, heading: str) -> Optional[str]:
+        pattern = rf"(?is)##\s*{re.escape(heading)}\s*\n(.*?)(?=\n## |\Z)"
+        m = re.search(pattern, body)
+        return m.group(1).strip() if m else None
+
+    def _normalize_action(self, fm: Dict[str, str]) -> str:
+        a = (fm.get("action") or "").lower().strip()
+        t = (fm.get("type") or "").lower().strip()
+        if a in ("send_email", "email_send", "email"):
+            return "send_email"
+        if a in ("linkedin_post", "linkedin", "post_linkedin"):
+            return "linkedin_post"
+        if "linkedin" in t and "post" in t:
+            return "linkedin_post"
+        if t == "approval_request" and "email" in a:
+            return "send_email"
+        return a or t
+
+    def _move_to_failed(self, src: Path, reason: str) -> None:
+        dest = self.failed_approvals / src.name
+        if self.dry_run:
+            self.logger.info("[DRY RUN] Would move to Failed_Approvals: %s (%s)", src.name, reason)
+            return
+        shutil.move(str(src), str(dest))
+        note = dest.with_suffix(".txt")
+        note.write_text(f"reason: {reason}\n", encoding="utf-8")
+
     def check_approved_files(self):
         """
-        Check for approved files ready for action.
-        
-        Files moved to /Approved folder trigger actual actions.
+        Execute approved HITL actions: send_email and linkedin_post.
+        Unknown or failed actions go to Failed_Approvals/.
         """
         if not self.approved.exists():
             return
@@ -444,28 +503,105 @@ Begin processing now. Think step by step.
         
         for approved_file in approved_files:
             self.logger.info(f"Processing approved file: {approved_file.name}")
-            
-            # Read the approval
             content = self.read_file_content(approved_file)
-            
-            # Log the approval
+            fm, body = self._parse_simple_frontmatter(content)
+            action = self._normalize_action(fm)
+
+            exec_dry = self.dry_run or (os.getenv("DRY_RUN", "false").lower() in ("1", "true", "yes"))
+
+            def finish_success(extra: dict) -> None:
+                self.log_action(
+                    action_type=extra.get("log_type", "hitl_action"),
+                    actor="orchestrator",
+                    target=str(approved_file),
+                    parameters=extra.get("params", {}),
+                    result="success",
+                    approval_status="approved",
+                    approved_by="human",
+                )
+                self.update_dashboard(extra.get("dash_action", "Approved action"), approved_file.name)
+                if not self.dry_run:
+                    shutil.move(str(approved_file), str(self.done / approved_file.name))
+
+            def finish_fail(reason: str) -> None:
+                self.log_action(
+                    action_type="hitl_action_failed",
+                    actor="orchestrator",
+                    target=str(approved_file),
+                    parameters={"reason": reason},
+                    result="error",
+                    approval_status="approved",
+                    approved_by="human",
+                )
+                self._move_to_failed(approved_file, reason)
+
+            if action == "send_email":
+                to_addr = fm.get("to", "")
+                subject = fm.get("subject", "")
+                msg_body = (
+                    fm.get("body")
+                    or self._section_text(body, "Email Body")
+                    or self._section_text(body, "Body")
+                    or body
+                )
+                if not to_addr or not subject:
+                    finish_fail("missing_to_or_subject")
+                    continue
+                try:
+                    from utils import gmail_client
+                    r = gmail_client.send_message(to_addr, subject, msg_body, dry_run=exec_dry)
+                    if r.get("ok"):
+                        finish_success({
+                            "log_type": "email_send",
+                            "params": {"to": to_addr, "subject": subject, "dry_run": r.get("dry_run", False)},
+                            "dash_action": "Email sent (approved)",
+                        })
+                    else:
+                        finish_fail(r.get("error", "send_failed"))
+                except Exception as e:
+                    self.logger.exception("send_email")
+                    finish_fail(str(e))
+                continue
+
+            if action == "linkedin_post":
+                text = (
+                    fm.get("body")
+                    or self._section_text(body, "Post Content")
+                    or self._section_text(body, "LinkedIn Post")
+                    or body
+                )
+                if not text.strip():
+                    finish_fail("empty_post_body")
+                    continue
+                try:
+                    from utils.linkedin_publish import publish_text
+                    r = publish_text(text.strip(), dry_run=exec_dry, headed=False)
+                    if r.get("ok"):
+                        finish_success({
+                            "log_type": "linkedin_post",
+                            "params": {"dry_run": r.get("dry_run", False)},
+                            "dash_action": "LinkedIn post executed (approved)",
+                        })
+                    else:
+                        finish_fail(r.get("error", "linkedin_failed"))
+                except Exception as e:
+                    self.logger.exception("linkedin_post")
+                    finish_fail(str(e))
+                continue
+
+            # Unknown action: log only (legacy)
             self.log_action(
                 action_type="approval_processed",
                 actor="orchestrator",
                 target=str(approved_file),
-                parameters={},
-                result="pending_implementation"
+                parameters={"action": action or "unknown", "frontmatter": fm},
+                result="no_action_handler",
+                approval_status="approved",
+                approved_by="human",
             )
-            
-            # For Bronze Tier, we just log that approval was received
-            # Actual action execution would be in Silver/Gold tier
-            
-            self.update_dashboard("Approval received", approved_file.name)
-            
-            # Move to Done
+            self.update_dashboard("Approval received (no automated action)", approved_file.name)
             if not self.dry_run:
-                dest = self.done / approved_file.name
-                approved_file.rename(dest)
+                shutil.move(str(approved_file), str(self.done / approved_file.name))
     
     def process_pending_files(self):
         """
@@ -503,7 +639,7 @@ Begin processing now. Think step by step.
         Main run loop for the orchestrator.
         """
         self.logger.info(f"Starting Orchestrator (interval: {self.check_interval}s)")
-        print(f"\n🎯 AI Employee Orchestrator (Bronze Tier)")
+        print(f"\n🎯 AI Employee Orchestrator (Silver Tier)")
         print(f"📁 Vault: {self.vault_path}")
         print(f"⏱️  Check interval: {self.check_interval}s")
         print(f"💡 Drop files in: {self.needs_action}")
@@ -534,7 +670,7 @@ def main():
     Main entry point.
     """
     parser = argparse.ArgumentParser(
-        description='AI Employee Orchestrator (Bronze Tier)'
+        description='AI Employee Orchestrator (Silver Tier)'
     )
     parser.add_argument(
         '--vault', '-v',

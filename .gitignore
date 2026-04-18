@@ -20,10 +20,13 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-uv.lock
+# uv.lock recommended for reproducible installs (tracked)
 
-# Qwen Code
-.qwen/
+# Qwen Code — keep .qwen/skills in repo; ignore other local Qwen data
+.qwen/*
+!.qwen/skills/
+!.qwen/skills/**
+
 skills-lock.json
 
 # Obsidian
@@ -49,6 +52,13 @@ logs/
 .env
 .env.local
 .env.*.local
+!.env.example
+
+# Credentials (NEVER commit)
+credentials/gmail_credentials.json
+credentials/gmail_token.json
+credentials/whatsapp_session/
+credentials/linkedin_session/
 
 # Vault runtime files (ignore generated content, keep structure)
 AI_Employee_Vault/.qwen_prompt.md
@@ -60,6 +70,7 @@ AI_Employee_Vault/Inbox/Drop/*
 AI_Employee_Vault/Needs_Action/*
 AI_Employee_Vault/Pending_Approval/*
 AI_Employee_Vault/Approved/*
+AI_Employee_Vault/Failed_Approvals/*
 AI_Employee_Vault/Rejected/*
 AI_Employee_Vault/Accounting/*
 AI_Employee_Vault/Invoices/*
@@ -68,6 +79,7 @@ AI_Employee_Vault/Invoices/*
 !AI_Employee_Vault/Dashboard.md
 !AI_Employee_Vault/Company_Handbook.md
 !AI_Employee_Vault/Business_Goals.md
+!AI_Employee_Vault/contacts.md
 !AI_Employee_Vault/Inbox/Drop/.gitkeep
 !AI_Employee_Vault/Needs_Action/.gitkeep
 !AI_Employee_Vault/Done/.gitkeep
@@ -75,8 +87,10 @@ AI_Employee_Vault/Invoices/*
 !AI_Employee_Vault/Logs/.gitkeep
 !AI_Employee_Vault/Pending_Approval/.gitkeep
 !AI_Employee_Vault/Approved/.gitkeep
+!AI_Employee_Vault/Failed_Approvals/.gitkeep
 !AI_Employee_Vault/Rejected/.gitkeep
 !AI_Employee_Vault/Briefings/.gitkeep
+!AI_Employee_Vault/Drafts/.gitkeep
 !AI_Employee_Vault/Accounting/.gitkeep
 !AI_Employee_Vault/Invoices/.gitkeep
 

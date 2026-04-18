@@ -9,6 +9,7 @@ This is a **Silver Tier implementation** of the Personal AI Employee hackathon. 
 ## Submission and judges
 
 - **[SUBMISSION.md](SUBMISSION.md)** — tier declaration (Silver), demo video placeholder, Google Form link, security disclosure, and note on Qwen vs Claude Code.
+- **[BRANCHES.md](BRANCHES.md)** — which Git branch to checkout for **Bronze** vs **Silver** vs full **`main`** (and tags `tier-bronze` / `tier-silver`).
 - **Email MCP (stdio):** `uv run python mcp_servers/email_mcp.py` — wire your assistant using [docs/mcp-claude-code.sample.json](docs/mcp-claude-code.sample.json) (set `cwd` to the absolute path of this `bronze tier` folder).
 - **Gmail:** `uv sync --extra gmail` for Google API libraries. First OAuth: `uv run python watchers/gmail_watcher.py --auth` (shared token with `utils/gmail_client.py`).
 - **Human-in-the-loop:** Markdown files in `AI_Employee_Vault/Approved/` with `action: send_email` (fields `to`, `subject`, body in `## Email Body` or frontmatter) or `action: linkedin_post` trigger the orchestrator (see `orchestrator.py`). Failures land in `Failed_Approvals/`.
